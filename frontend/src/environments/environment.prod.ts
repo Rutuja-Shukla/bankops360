@@ -2,5 +2,5 @@
 // Replace the placeholder with your Render backend URL before deploying.
 export const environment = {
   production: true,
-  apiUrl: 'https://YOUR-BACKEND.onrender.com/api/v1'
+  apiUrl: 'https://bankops360-api.onrender.com/api/v1'
 };
