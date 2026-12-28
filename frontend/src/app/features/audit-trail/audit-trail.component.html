@@ -1,0 +1,103 @@
+<div class="page">
+  <app-page-header
+    title="Audit trail"
+    subtitle="Append-only history of user and system actions: logins, status changes, exception workflow, retries, settlement imports and resolutions."
+  >
+    <button type="button" class="btn" (click)="load()">
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      Refresh
+    </button>
+  </app-page-header>
+
+  <div class="notice notice--info">
+    <mat-icon aria-hidden="true">lock</mat-icon>
+    <span>Audit records are append-only. The API provides no endpoint to edit or delete them, and the database context rejects updates and deletes of audit rows.</span>
+  </div>
+
+  <div class="card audit-card">
+    <div class="toolbar">
+      <app-search-input [value]="search" placeholder="Search description, entity ID, action or user…" (searchChange)="onSearch($event)"></app-search-input>
+
+      <label class="field field--compact">
+        <span>Entity type</span>
+        <select [value]="entityType" (change)="onSelect('entityType', $event)" aria-label="Filter by entity type">
+          <option value="">All entities</option>
+          <option *ngFor="let type of entityTypes" [value]="type">{{ type }}</option>
+        </select>
+      </label>
+
+      <label class="field field--compact">
+        <span>Action</span>
+        <select [value]="action" (change)="onSelect('action', $event)" aria-label="Filter by action">
+          <option value="">All actions</option>
+          <option *ngFor="let item of actions" [value]="item">{{ item }}</option>
+        </select>
+      </label>
+
+      <label class="field field--compact">
+        <span>From</span>
+        <input type="date" [value]="from" (change)="onDate('from', $event)" aria-label="From date" />
+      </label>
+
+      <label class="field field--compact">
+        <span>To</span>
+        <input type="date" [value]="to" (change)="onDate('to', $event)" aria-label="To date" />
+      </label>
+
+      <button type="button" class="btn btn--ghost" (click)="clearFilters()">
+        <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+        Clear
+      </button>
+    </div>
+
+    <div class="notice notice--error table-notice" *ngIf="error" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>{{ error }}</span>
+    </div>
+
+    <app-loading-indicator *ngIf="loading; else tableTpl" message="Loading audit records…"></app-loading-indicator>
+
+    <ng-template #tableTpl>
+      <div class="table-scroll" *ngIf="records.length > 0; else emptyTpl">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Timestamp (UTC)</th>
+              <th>Entity</th>
+              <th>Action</th>
+              <th>Description</th>
+              <th>Performed by</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let record of records">
+              <td class="nowrap small">{{ record.timestampUtc | date: 'dd MMM yyyy, HH:mm:ss' }}</td>
+              <td class="nowrap small">
+                <span class="entity-pill">{{ record.entityType }}</span>
+              </td>
+              <td class="nowrap small strong">{{ record.action }}</td>
+              <td class="small description-cell">{{ record.description }}</td>
+              <td class="nowrap small">{{ record.performedBy }}</td>
+              <td class="nowrap">
+                <button type="button" class="btn btn--ghost btn--sm" (click)="view(record)">View</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ng-template #emptyTpl>
+        <app-empty-state icon="history" title="No audit records" message="No audit records match the current filters."></app-empty-state>
+      </ng-template>
+
+      <app-pagination
+        [page]="page"
+        [pageSize]="pageSize"
+        [totalCount]="totalCount"
+        (pageChange)="onPageChange($event)"
+        (pageSizeChange)="onPageSizeChange($event)"
+      ></app-pagination>
+    </ng-template>
+  </div>
+</div>

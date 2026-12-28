@@ -1,0 +1,48 @@
+# Local development stack: PostgreSQL 16 + BankOps 360 API.
+# Run with:  docker compose up --build
+# The Angular frontend runs separately with:  cd frontend && npm start
+#
+# This file is for local development only. Production uses Vercel (frontend) + Render (API + database).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bankops360-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bankops360}
+      POSTGRES_USER: ${POSTGRES_USER:-bankops360}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bankops360_local_dev}
+    ports:
+      - "5432:5432"
+    volumes:
+      - bankops360-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bankops360} -d ${POSTGRES_DB:-bankops360}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bankops360-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      PORT: "10000"
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-bankops360};Username=${POSTGRES_USER:-bankops360};Password=${POSTGRES_PASSWORD:-bankops360_local_dev}"
+      FRONTEND_URL: "http://localhost:4200"
+      CookieSettings__SameSite: Lax
+      CookieSettings__Secure: SameAsRequest
+      Database__ApplyMigrationsOnStartup: "true"
+      SeedDemoData: "true"
+    ports:
+      - "5000:10000"
+    restart: unless-stopped
+
+volumes:
+  bankops360-pgdata:

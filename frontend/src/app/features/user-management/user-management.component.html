@@ -1,0 +1,98 @@
+<div class="page">
+  <app-page-header
+    title="User management"
+    subtitle="Create demonstration users and change roles. Backend role-based authorisation always enforces permissions, independent of the UI."
+  >
+    <button type="button" class="btn" (click)="load()">
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      Refresh
+    </button>
+  </app-page-header>
+
+  <div class="grid-2-1">
+    <section class="card">
+      <div class="card__header">
+        <div>
+          <h2 class="card__title">Demonstration users</h2>
+          <p class="card__subtitle">{{ users.length }} account{{ users.length === 1 ? '' : 's' }} · the last administrator cannot be demoted</p>
+        </div>
+      </div>
+
+      <app-loading-indicator *ngIf="loading; else usersTpl" message="Loading users…"></app-loading-indicator>
+
+      <ng-template #usersTpl>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let user of users">
+                <td>
+                  <strong>{{ user.fullName }}</strong>
+                </td>
+                <td class="mono small">{{ user.email }}</td>
+                <td class="nowrap">
+                  <select class="role-select" [value]="user.role" (change)="onRoleSelected(user, $event)" [attr.aria-label]="'Role for ' + user.email">
+                    <option *ngFor="let role of roles" [value]="role">{{ enumLabel(role) }}</option>
+                  </select>
+                </td>
+                <td class="nowrap small">{{ user.createdAtUtc | date: 'dd MMM yyyy' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </ng-template>
+    </section>
+
+    <section class="card">
+      <div class="card__header">
+        <div>
+          <h2 class="card__title">Create user</h2>
+          <p class="card__subtitle">The account receives exactly one role</p>
+        </div>
+      </div>
+      <div class="card__body">
+        <form [formGroup]="createForm" (ngSubmit)="createUser()" class="create-form" novalidate>
+          <label class="field">
+            <span>Full name</span>
+            <input type="text" formControlName="fullName" placeholder="For example: Maya Patel" />
+            <small class="error" *ngIf="createForm.get('fullName')?.touched && createForm.get('fullName')?.invalid">Enter a name of at least 2 characters.</small>
+          </label>
+
+          <label class="field">
+            <span>Email</span>
+            <input type="email" formControlName="email" placeholder="name@bankops360.demo" autocomplete="off" />
+            <small class="error" *ngIf="createForm.get('email')?.touched && createForm.get('email')?.invalid">Enter a valid email address.</small>
+          </label>
+
+          <label class="field">
+            <span>Role</span>
+            <select formControlName="role">
+              <option *ngFor="let role of roles" [value]="role">{{ enumLabel(role) }}</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Initial password</span>
+            <input type="password" formControlName="password" autocomplete="new-password" placeholder="At least 10 characters" />
+            <small class="hint">Minimum 10 characters with upper case, lower case, a digit and a symbol.</small>
+            <small class="error" *ngIf="createForm.get('password')?.touched && createForm.get('password')?.invalid">
+              Password must be 10+ characters and include upper case, lower case, a digit and a symbol.
+            </small>
+          </label>
+
+          <button type="submit" class="btn btn--primary" [disabled]="saving || createForm.invalid">
+            <mat-icon aria-hidden="true">person_add</mat-icon>
+            {{ saving ? 'Creating…' : 'Create user' }}
+          </button>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>

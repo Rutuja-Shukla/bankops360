@@ -1,0 +1,506 @@
+@use '@angular/material' as mat;
+
+@include mat.core();
+
+// Restrained enterprise palette: teal accent, navy text, light neutral surfaces.
+$bankops-primary: mat.define-palette(mat.$teal-palette, 700, 500, 900);
+$bankops-accent: mat.define-palette(mat.$blue-grey-palette, 700, 500, 900);
+$bankops-warn: mat.define-palette(mat.$red-palette, 700, 500, 900);
+
+$bankops-theme: mat.define-light-theme(
+  (
+    color: (
+      primary: $bankops-primary,
+      accent: $bankops-accent,
+      warn: $bankops-warn
+    ),
+    typography: mat.define-typography-config($font-family: 'Inter, "Segoe UI", Roboto, Arial, sans-serif')
+  )
+);
+
+@include mat.all-component-themes($bankops-theme);
+
+:root {
+  --navy: #0f2740;
+  --navy-600: #1e3a56;
+  --navy-700: #16324d;
+  --teal: #0f766e;
+  --teal-dark: #0b5f59;
+  --teal-soft: #e4f4f1;
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --border: #dde3ea;
+  --border-strong: #c8d2dc;
+  --text: #1c2b3a;
+  --muted: #5b6b7c;
+  --danger: #b42318;
+  --warning: #b54708;
+  --success: #067647;
+  --info: #175cd3;
+  --radius: 10px;
+  --shadow-sm: 0 1px 2px rgba(15, 39, 64, 0.05);
+  --shadow-md: 0 4px 14px rgba(15, 39, 64, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Inter, 'Segoe UI', Roboto, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  color: var(--navy);
+}
+
+a {
+  color: var(--teal);
+}
+
+// ---------- Buttons (plain CSS buttons; Angular Material buttons are also used) ----------
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  text-decoration: none;
+  line-height: 1.3;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover:not(:disabled) {
+    background: #f4f7f9;
+    border-color: #aebccb;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.btn--primary {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: var(--teal-dark);
+    border-color: var(--teal-dark);
+  }
+}
+
+.btn--danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: #94190f;
+    border-color: #94190f;
+  }
+}
+
+.btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--navy-600);
+
+  &:hover:not(:disabled) {
+    background: #eef2f5;
+    border-color: transparent;
+  }
+}
+
+.btn--sm {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  border-radius: 7px;
+}
+
+.link {
+  color: var(--teal);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// ---------- Cards & layout utilities ----------
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.card__title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.card__subtitle {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.card__body {
+  padding: 16px 18px;
+}
+
+.card__footer {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.grid-2-1 {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar__spacer {
+  flex: 1;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  min-width: 150px;
+
+  select,
+  input {
+    height: 38px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0 10px;
+    background: #fff;
+    font: inherit;
+    font-size: 0.86rem;
+    color: var(--text);
+
+    &:focus {
+      outline: none;
+      border-color: var(--teal);
+      box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.14);
+    }
+  }
+}
+
+// Compact Material form fields inside filter bars and inline forms.
+.dense-field {
+  .mat-mdc-form-field-subscript-wrapper {
+    display: none;
+  }
+
+  .mat-mdc-text-field-wrapper {
+    background: #fff;
+  }
+
+  .mat-mdc-form-field-infix {
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    min-height: 38px;
+  }
+
+  width: 100%;
+  font-size: 0.86rem;
+}
+
+.inline-form {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+
+  .grow {
+    flex: 1 1 220px;
+  }
+}
+
+// ---------- Tables ----------
+.table-scroll {
+  overflow-x: auto;
+}
+
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+
+  th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    background: #f8fafb;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 11px 14px;
+    border-bottom: 1px solid #eef2f5;
+    vertical-align: middle;
+    color: var(--text);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody tr:hover {
+    background: #f8fbfb;
+  }
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .nowrap {
+    white-space: nowrap;
+  }
+
+  .actions-cell {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.78rem;
+}
+
+.mono {
+  font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  font-size: 0.8rem;
+}
+
+// ---------- Detail grids ----------
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px 22px;
+}
+
+.detail-item {
+  label {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+
+  .value {
+    font-size: 0.88rem;
+    color: var(--text);
+    word-break: break-word;
+  }
+}
+
+.notice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    margin-top: 1px;
+  }
+}
+
+.notice--info {
+  background: #eef4fb;
+  border: 1px solid #cfe0f5;
+  color: #1c3d6e;
+}
+
+.notice--warning {
+  background: #fff6e8;
+  border: 1px solid #f5d9ad;
+  color: #7a3d05;
+}
+
+.notice--error {
+  background: #fdeeee;
+  border: 1px solid #f3c4c0;
+  color: #8f1d15;
+}
+
+.notice--success {
+  background: #e9f6ef;
+  border: 1px solid #bfe3cf;
+  color: #0a5a38;
+}
+
+.section-title {
+  margin: 0 0 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+// ---------- Angular Material tweaks ----------
+.mat-mdc-snack-bar-container.snack-success .mdc-snackbar__surface {
+  background-color: #0b5f4b !important;
+  color: #fff !important;
+}
+
+.mat-mdc-snack-bar-container.snack-error .mdc-snackbar__surface {
+  background-color: #9b1c13 !important;
+  color: #fff !important;
+}
+
+.mat-mdc-snack-bar-container.snack-info .mdc-snackbar__surface {
+  background-color: #16324d !important;
+  color: #fff !important;
+}
+
+.mat-mdc-dialog-container .mdc-dialog__surface {
+  border-radius: 12px !important;
+}
+
+// ---------- Responsive ----------
+@media (max-width: 1200px) {
+  .stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .grid-2,
+  .grid-2-1,
+  .grid-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .field {
+    min-width: 130px;
+    flex: 1 1 130px;
+  }
+}

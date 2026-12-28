@@ -1,0 +1,56 @@
+# Render Blueprint for BankOps 360.
+# Deploy with: Render Dashboard -> New + -> Blueprint -> choose this repository.
+# Or create the Web Service manually (see docs/DEPLOYMENT.md).
+#
+# The free PostgreSQL instance is optional. It is convenient for a first try, but Render free
+# databases expire after about 30 days. For a long-lived demo, replace the connection string
+# with an external PostgreSQL database (Neon, Supabase, Aiven, ...) in the Render dashboard.
+
+databases:
+  - name: bankops360-db
+    databaseName: bankops360
+    user: bankops360
+    plan: free
+
+services:
+  - type: web
+    name: bankops360-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # Connection string. With the database defined above it is filled automatically.
+      # If you use an external PostgreSQL database, delete the fromDatabase block and
+      # paste the value in the Render dashboard instead (keep the same variable name).
+      - key: ConnectionStrings__DefaultConnection
+        fromDatabase:
+          name: bankops360-db
+          property: connectionString
+      # Public URL of the Vercel frontend. Multiple origins can be comma separated.
+      # Set this to your real Vercel URL, for example https://bankops360.vercel.app
+      - key: FRONTEND_URL
+        sync: false
+      # Cross-site cookies (Vercel -> Render) require SameSite=None and Secure.
+      - key: CookieSettings__SameSite
+        value: None
+      - key: CookieSettings__Secure
+        value: Always
+      # Apply EF Core migrations and seed synthetic demo data at startup (both idempotent).
+      - key: Database__ApplyMigrationsOnStartup
+        value: "true"
+      - key: SeedDemoData
+        value: "true"
+      # Demo account passwords. Leave unset to use the documented demo defaults, or set your own
+      # secrets here (sync: false keeps them out of the repository).
+      - key: DemoUsers__AdminPassword
+        sync: false
+      - key: DemoUsers__AnalystPassword
+        sync: false
+      - key: DemoUsers__AuditorPassword
+        sync: false

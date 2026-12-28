@@ -1,0 +1,132 @@
+<div class="page">
+  <app-page-header
+    title="Payment exceptions"
+    subtitle="Investigate failed or suspicious payments. Every status change is stored in the database and written to the audit trail."
+  >
+    <button type="button" class="btn" (click)="reload()">
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      Refresh
+    </button>
+    <button *ngIf="canOperate$ | async" type="button" class="btn btn--primary" (click)="openCreateDialog()">
+      <mat-icon aria-hidden="true">add_alert</mat-icon>
+      Open exception
+    </button>
+  </app-page-header>
+
+  <div class="notice notice--info" *ngIf="!(canOperate$ | async)">
+    <mat-icon aria-hidden="true">visibility</mat-icon>
+    <span>You have read-only access. Exception actions are hidden for the Auditor role.</span>
+  </div>
+
+  <div class="card">
+    <ng-container *ngIf="query$ | async as query">
+      <div class="toolbar">
+        <app-search-input [value]="query.search ?? ''" placeholder="Search exception, payment reference or text…" (searchChange)="onSearch($event)"></app-search-input>
+
+        <label class="field field--compact">
+          <span>Scope</span>
+          <select [value]="scopeValue(query)" (change)="onFilter('scope', $event)" aria-label="Filter by scope">
+            <option value="">All exceptions</option>
+            <option value="open">Open (needs work)</option>
+            <option value="closed">Closed (resolved / rejected)</option>
+          </select>
+        </label>
+
+        <label class="field field--compact">
+          <span>Status</span>
+          <select [value]="query.status ?? ''" (change)="onFilter('status', $event)" aria-label="Filter by status">
+            <option value="">Any status</option>
+            <option *ngFor="let status of statuses" [value]="status">{{ enumLabel(status) }}</option>
+          </select>
+        </label>
+
+        <label class="field field--compact">
+          <span>Category</span>
+          <select [value]="query.category ?? ''" (change)="onFilter('category', $event)" aria-label="Filter by category">
+            <option value="">All categories</option>
+            <option *ngFor="let category of categories" [value]="category">{{ enumLabel(category) }}</option>
+          </select>
+        </label>
+
+        <label class="field field--compact">
+          <span>Severity</span>
+          <select [value]="query.severity ?? ''" (change)="onFilter('severity', $event)" aria-label="Filter by severity">
+            <option value="">All severities</option>
+            <option *ngFor="let severity of severities" [value]="severity">{{ enumLabel(severity) }}</option>
+          </select>
+        </label>
+
+        <label class="field field--compact">
+          <span>Sort</span>
+          <select [value]="(query.sortBy ?? 'createdAt') + '|' + (query.sortOrder ?? 'desc')" (change)="onSortChange($event)" aria-label="Sort exceptions">
+            <option *ngFor="let option of sortOptions" [value]="option.value">{{ option.label }}</option>
+          </select>
+        </label>
+
+        <button type="button" class="btn btn--ghost clear-btn" (click)="clearFilters()">
+          <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+          Clear
+        </button>
+      </div>
+    </ng-container>
+
+    <div class="notice notice--error table-notice" *ngIf="error$ | async as error" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>{{ error }} <button type="button" class="retry-link" (click)="reload()">Retry</button></span>
+    </div>
+
+    <app-loading-indicator *ngIf="loading$ | async; else tableTpl" message="Loading exceptions…"></app-loading-indicator>
+
+    <ng-template #tableTpl>
+      <ng-container *ngIf="items$ | async as items">
+        <div class="table-scroll" *ngIf="items.length > 0; else emptyTpl">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Exception</th>
+                <th>Transaction</th>
+                <th>Category</th>
+                <th>Severity</th>
+                <th>Status</th>
+                <th>Assigned analyst</th>
+                <th class="num">Notes</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let exception of items">
+                <td><a class="link mono" [routerLink]="['/exceptions', exception.id]">{{ exception.exceptionCode }}</a></td>
+                <td>
+                  <a class="link mono" [routerLink]="['/transactions', exception.transactionId]">{{ exception.transactionReference }}</a>
+                  <div class="sub-text">{{ exception.transactionAmount | money: exception.transactionCurrency }}</div>
+                </td>
+                <td class="nowrap">{{ enumLabel(exception.category) }}</td>
+                <td><app-severity-badge [severity]="exception.severity"></app-severity-badge></td>
+                <td><app-status-badge [status]="exception.status" kind="exception"></app-status-badge></td>
+                <td class="nowrap small">{{ exception.assignedAnalystName || 'Unassigned' }}</td>
+                <td class="num">{{ exception.noteCount }}</td>
+                <td class="nowrap small">{{ exception.createdAtUtc | date: 'dd MMM yyyy, HH:mm' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ng-template #emptyTpl>
+          <app-empty-state icon="search_off" title="No exceptions found" message="No exceptions match the current filters.">
+            <button type="button" class="btn btn--sm" (click)="clearFilters()">Clear filters</button>
+          </app-empty-state>
+        </ng-template>
+
+        <ng-container *ngIf="query$ | async as query">
+          <app-pagination
+            [page]="query.page"
+            [pageSize]="query.pageSize"
+            [totalCount]="(total$ | async) ?? 0"
+            (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)"
+          ></app-pagination>
+        </ng-container>
+      </ng-container>
+    </ng-template>
+  </div>
+</div>

@@ -1,0 +1,32 @@
+.field--compact {
+  min-width: 132px;
+  flex: 0 1 auto;
+}
+
+.clear-btn {
+  align-self: flex-end;
+  height: 38px;
+}
+
+.sub-text {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.table-notice {
+  margin: 12px 16px 0;
+}
+
+.retry-link {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.page > .notice--info {
+  margin-bottom: 14px;
+}

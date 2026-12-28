@@ -1,0 +1,79 @@
+<div class="login-page">
+  <section class="login-brand">
+    <div class="login-brand__top">
+      <span class="brand-mark" aria-hidden="true">B<span>360</span></span>
+      <div>
+        <strong>BankOps 360</strong>
+        <small>Banking operations &amp; payment exception management</small>
+      </div>
+    </div>
+
+    <div class="login-brand__body">
+      <h1>Operations control for payment exceptions.</h1>
+      <p>
+        Monitor payment activity, investigate failed transactions, run simulated retries, reconcile settlement records
+        and keep a complete audit history.
+      </p>
+      <ul>
+        <li><mat-icon aria-hidden="true">check_circle</mat-icon> Executive dashboard calculated from live records</li>
+        <li><mat-icon aria-hidden="true">check_circle</mat-icon> Exception workflow: assign, investigate, resolve</li>
+        <li><mat-icon aria-hidden="true">check_circle</mat-icon> Idempotent, simulated payment retries</li>
+        <li><mat-icon aria-hidden="true">check_circle</mat-icon> CSV settlement reconciliation and append-only audit trail</li>
+      </ul>
+    </div>
+
+    <p class="login-brand__note">
+      <mat-icon aria-hidden="true">science</mat-icon>
+      Portfolio demonstration only. All customers, accounts and transactions are synthetic. No real payments are processed.
+    </p>
+  </section>
+
+  <section class="login-panel">
+    <div class="login-card">
+      <h2>Sign in</h2>
+      <p class="login-subtitle">Use one of the demonstration accounts below.</p>
+
+      <div class="notice notice--error" *ngIf="error$ | async as error" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ error }}</span>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <label class="form-label" for="email">Email</label>
+        <input id="email" type="email" formControlName="email" autocomplete="username" placeholder="name@bankops360.demo" />
+        <span class="field-error" *ngIf="form.get('email')?.touched && form.get('email')?.invalid">
+          Enter a valid email address.
+        </span>
+
+        <label class="form-label" for="password">Password</label>
+        <input id="password" type="password" formControlName="password" autocomplete="current-password" placeholder="Password" />
+        <span class="field-error" *ngIf="form.get('password')?.touched && form.get('password')?.invalid">
+          Password is required.
+        </span>
+
+        <button type="submit" class="btn btn--primary login-submit" [disabled]="(loading$ | async) || form.invalid">
+          <mat-icon *ngIf="!(loading$ | async)" aria-hidden="true">login</mat-icon>
+          {{ (loading$ | async) ? 'Signing in…' : 'Sign in' }}
+        </button>
+      </form>
+
+      <div class="demo-accounts">
+        <h3>Demonstration accounts</h3>
+        <button
+          type="button"
+          class="demo-account"
+          *ngFor="let account of demoAccounts"
+          (click)="useDemoAccount(account)"
+          [attr.aria-label]="'Fill credentials for ' + account.role"
+        >
+          <div class="demo-account__head">
+            <strong>{{ account.role }}</strong>
+            <span class="demo-account__fill">Use account</span>
+          </div>
+          <span class="demo-account__summary">{{ account.summary }}</span>
+          <span class="demo-account__creds mono">{{ account.email }} · {{ account.password }}</span>
+        </button>
+      </div>
+    </div>
+  </section>
+</div>

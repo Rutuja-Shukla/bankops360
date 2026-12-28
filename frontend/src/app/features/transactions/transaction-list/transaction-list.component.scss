@@ -1,0 +1,47 @@
+.field--compact {
+  min-width: 132px;
+  flex: 0 1 auto;
+}
+
+.clear-btn {
+  align-self: flex-end;
+  height: 38px;
+}
+
+.sub-id {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eef1f4;
+  color: #475467;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.count-pill--alert {
+  background: #fdeceb;
+  color: #a41c14;
+}
+
+.table-notice {
+  margin: 12px 16px 0;
+}
+
+.retry-link {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

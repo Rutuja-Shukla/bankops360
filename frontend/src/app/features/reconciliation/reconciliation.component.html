@@ -1,0 +1,159 @@
+<div class="page">
+  <app-page-header
+    title="Settlement reconciliation"
+    subtitle="Upload a synthetic settlement CSV. The API validates the file, stores the records, matches them against internal transactions and records every discrepancy."
+  >
+    <button type="button" class="btn" (click)="load()">
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      Refresh
+    </button>
+    <button type="button" class="btn" (click)="downloadSample()">
+      <mat-icon aria-hidden="true">download</mat-icon>
+      Sample CSV
+    </button>
+    <button *ngIf="canOperate$ | async" type="button" class="btn btn--primary" [disabled]="importing" (click)="triggerFileInput(fileInput)">
+      <mat-icon aria-hidden="true">upload_file</mat-icon>
+      {{ importing ? 'Importing…' : 'Upload settlement CSV' }}
+    </button>
+    <input #fileInput type="file" accept=".csv,text/csv" class="hidden-input" (change)="onFileSelected($event)" aria-hidden="true" tabindex="-1" />
+  </app-page-header>
+
+  <div class="notice notice--info">
+    <mat-icon aria-hidden="true">info</mat-icon>
+    <span>
+      CSV columns: <span class="mono">SettlementId, ExternalReference, TransactionReference, Amount, Currency, SettlementDate (yyyy-MM-dd), Status, SourceSystem</span>.
+      Maximum 2 MB and 2000 rows. Records are matched on reference number, amount and currency; duplicate external references are flagged for review.
+    </span>
+  </div>
+
+  <div class="notice notice--error" *ngIf="fileError" role="alert">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span>{{ fileError }}</span>
+  </div>
+
+  <section class="card import-card" *ngIf="lastImport as imported">
+    <div class="card__header">
+      <div>
+        <h2 class="card__title">Last import: {{ imported.fileName }}</h2>
+        <p class="card__subtitle">Batch {{ imported.batchId }} · {{ imported.importedAtUtc | date: 'dd MMM yyyy, HH:mm:ss' }} UTC</p>
+      </div>
+      <button type="button" class="btn btn--ghost btn--sm" (click)="lastImport = null">Dismiss</button>
+    </div>
+    <div class="card__body">
+      <div class="import-grid">
+        <div class="import-item"><span>Settlement records</span><strong>{{ imported.totalSettlementRecords }}</strong></div>
+        <div class="import-item import-item--success"><span>Matched</span><strong>{{ imported.matched }}</strong></div>
+        <div class="import-item import-item--danger"><span>Amount mismatch</span><strong>{{ imported.amountMismatch }}</strong></div>
+        <div class="import-item import-item--danger"><span>Missing internal transaction</span><strong>{{ imported.missingInternalTransaction }}</strong></div>
+        <div class="import-item import-item--warning"><span>Missing settlement record</span><strong>{{ imported.missingSettlementRecord }}</strong></div>
+        <div class="import-item import-item--warning"><span>Pending review</span><strong>{{ imported.pendingReview }}</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card results-card">
+    <div class="toolbar">
+      <app-search-input [value]="search" placeholder="Search reference, external ref or description…" (searchChange)="onSearch($event)"></app-search-input>
+
+      <label class="field field--compact">
+        <span>Result status</span>
+        <select [value]="status" (change)="onStatusChange($event)" aria-label="Filter by reconciliation status">
+          <option value="">All statuses</option>
+          <option *ngFor="let item of statuses" [value]="item">{{ enumLabel(item) }}</option>
+        </select>
+      </label>
+
+      <label class="field field--compact">
+        <span>Resolution</span>
+        <select [value]="resolution" (change)="onResolutionChange($event)" aria-label="Filter by resolution state">
+          <option value="">All</option>
+          <option value="unresolved">Unresolved discrepancies</option>
+          <option value="resolved">Resolved discrepancies</option>
+        </select>
+      </label>
+
+      <button type="button" class="btn btn--ghost" (click)="clearFilters()">
+        <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+        Clear
+      </button>
+    </div>
+
+    <div class="notice notice--error table-notice" *ngIf="error" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>{{ error }}</span>
+    </div>
+
+    <app-loading-indicator *ngIf="loading; else resultsTpl" message="Loading reconciliation results…"></app-loading-indicator>
+
+    <ng-template #resultsTpl>
+      <div class="table-scroll" *ngIf="results.length > 0; else emptyTpl">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Transaction reference</th>
+              <th>External reference</th>
+              <th>Status</th>
+              <th class="num">Internal</th>
+              <th class="num">Settlement</th>
+              <th class="num">Difference</th>
+              <th>Resolution</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of results">
+              <td>
+                <a class="link mono" *ngIf="item.transactionId" [routerLink]="['/transactions', item.transactionId]">{{ item.transactionReference }}</a>
+                <span class="mono" *ngIf="!item.transactionId">{{ item.transactionReference }}</span>
+                <div class="sub-text">{{ item.description }}</div>
+              </td>
+              <td class="mono small">{{ item.externalReference || '—' }}</td>
+              <td><app-status-badge [status]="item.status" kind="reconciliation" [resolved]="item.isResolved"></app-status-badge></td>
+              <td class="num">{{ item.internalAmount !== null ? (item.internalAmount | money: item.currency) : '—' }}</td>
+              <td class="num">{{ item.settlementAmount !== null ? (item.settlementAmount | money: item.currency) : '—' }}</td>
+              <td class="num" [class.diff]="item.amountDifference !== null && item.amountDifference !== 0">
+                {{ item.amountDifference !== null ? (item.amountDifference | money: item.currency) : '—' }}
+              </td>
+              <td class="small">
+                <ng-container *ngIf="item.isResolved; else unresolvedTpl">
+                  <span class="resolved-text">Resolved by {{ item.resolvedBy }}</span>
+                  <div class="sub-text">{{ item.resolutionNotes }}</div>
+                </ng-container>
+                <ng-template #unresolvedTpl>
+                  <span class="muted">{{ item.status === 'Matched' ? 'Not required' : 'Open discrepancy' }}</span>
+                </ng-template>
+              </td>
+              <td class="nowrap">
+                <div class="actions-cell">
+                  <button type="button" class="btn btn--ghost btn--sm" (click)="viewDetail(item)">Details</button>
+                  <button
+                    *ngIf="(canOperate$ | async) && item.status !== 'Matched' && !item.isResolved"
+                    type="button"
+                    class="btn btn--primary btn--sm"
+                    (click)="openResolve(item)"
+                  >
+                    Resolve
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ng-template #emptyTpl>
+        <app-empty-state icon="account_balance" title="No reconciliation results" message="Upload a settlement CSV to compare settlement records with internal transactions.">
+          <button *ngIf="canOperate$ | async" type="button" class="btn btn--primary btn--sm" (click)="triggerFileInput(fileInput)">Upload settlement CSV</button>
+        </app-empty-state>
+      </ng-template>
+
+      <app-pagination
+        [page]="page"
+        [pageSize]="pageSize"
+        [totalCount]="totalCount"
+        (pageChange)="onPageChange($event)"
+        (pageSizeChange)="onPageSizeChange($event)"
+      ></app-pagination>
+    </ng-template>
+  </section>
+</div>

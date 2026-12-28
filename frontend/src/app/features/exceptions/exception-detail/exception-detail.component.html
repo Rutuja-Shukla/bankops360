@@ -1,0 +1,262 @@
+<div class="page">
+  <a class="back-link" routerLink="/exceptions">
+    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+    Back to exceptions
+  </a>
+
+  <app-loading-indicator *ngIf="loading$ | async" message="Loading exception…"></app-loading-indicator>
+
+  <div class="notice notice--error" *ngIf="error$ | async as error" role="alert">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span>{{ error }} <button type="button" class="link-btn" (click)="reload()">Try again</button></span>
+  </div>
+
+  <ng-container *ngIf="detail$ | async as detail">
+    <app-page-header
+      [title]="'Exception ' + detail.exception.exceptionCode"
+      [subtitle]="enumLabel(detail.exception.category) + ' · created ' + (detail.exception.createdAtUtc | date: 'dd MMM yyyy, HH:mm') + ' UTC'"
+    >
+      <app-severity-badge [severity]="detail.exception.severity"></app-severity-badge>
+      <app-status-badge [status]="detail.exception.status" kind="exception"></app-status-badge>
+    </app-page-header>
+
+    <div class="notice notice--info" *ngIf="!(canOperate$ | async)">
+      <mat-icon aria-hidden="true">visibility</mat-icon>
+      <span>Read-only access. Only Administrators and Operations Analysts can change this exception.</span>
+    </div>
+
+    <div class="stack">
+      <div class="grid-2">
+        <section class="card">
+          <div class="card__header">
+            <h2 class="card__title">Exception details</h2>
+          </div>
+          <div class="card__body">
+            <p class="description">{{ detail.exception.description }}</p>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <label>Category</label>
+                <div class="value">{{ enumLabel(detail.exception.category) }}</div>
+              </div>
+              <div class="detail-item">
+                <label>Severity</label>
+                <div class="value">{{ detail.exception.severity }}</div>
+              </div>
+              <div class="detail-item">
+                <label>Assigned analyst</label>
+                <div class="value">{{ detail.exception.assignedAnalystName || 'Unassigned' }}</div>
+              </div>
+              <div class="detail-item">
+                <label>Root cause</label>
+                <div class="value">{{ detail.exception.rootCause || 'Not recorded' }}</div>
+              </div>
+              <div class="detail-item">
+                <label>Created</label>
+                <div class="value">{{ detail.exception.createdAtUtc | date: 'dd MMM yyyy, HH:mm' }} UTC</div>
+              </div>
+              <div class="detail-item">
+                <label>Last updated</label>
+                <div class="value">{{ detail.exception.updatedAtUtc | date: 'dd MMM yyyy, HH:mm' }} UTC</div>
+              </div>
+              <div class="detail-item" *ngIf="detail.exception.resolvedAtUtc">
+                <label>Resolved</label>
+                <div class="value">{{ detail.exception.resolvedAtUtc | date: 'dd MMM yyyy, HH:mm' }} UTC</div>
+              </div>
+            </div>
+
+            <div class="resolution-box" *ngIf="detail.exception.resolutionReason || detail.exception.resolutionNotes">
+              <h3>Resolution</h3>
+              <p><strong>Reason:</strong> {{ detail.exception.resolutionReason || '—' }}</p>
+              <p><strong>Notes:</strong> {{ detail.exception.resolutionNotes || '—' }}</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__header">
+            <div>
+              <h2 class="card__title">Related transaction</h2>
+              <p class="card__subtitle">The payment this exception was raised for</p>
+            </div>
+            <a class="link small" [routerLink]="['/transactions', detail.transaction.id]">Open transaction</a>
+          </div>
+          <div class="card__body">
+            <div class="detail-grid">
+              <div class="detail-item">
+                <label>Reference number</label>
+                <div class="value mono">
+                  <a class="link" [routerLink]="['/transactions', detail.transaction.id]">{{ detail.transaction.referenceNumber }}</a>
+                </div>
+              </div>
+              <div class="detail-item">
+                <label>Amount</label>
+                <div class="value amount">{{ detail.transaction.amount | money: detail.transaction.currency }}</div>
+              </div>
+              <div class="detail-item">
+                <label>Payment status</label>
+                <div class="value"><app-status-badge [status]="detail.transaction.status" kind="payment"></app-status-badge></div>
+              </div>
+              <div class="detail-item">
+                <label>Payment type</label>
+                <div class="value">{{ enumLabel(detail.transaction.paymentType) }}</div>
+              </div>
+              <div class="detail-item">
+                <label>Customer reference</label>
+                <div class="value mono">{{ detail.transaction.customerReference }}</div>
+              </div>
+              <div class="detail-item">
+                <label>Transaction date</label>
+                <div class="value">{{ detail.transaction.transactionDateUtc | date: 'dd MMM yyyy, HH:mm' }} UTC</div>
+              </div>
+              <div class="detail-item">
+                <label>Retry attempts</label>
+                <div class="value">{{ detail.transaction.retryAttemptCount }} of 3 used</div>
+              </div>
+            </div>
+            <div class="failure-box" *ngIf="detail.transaction.failureReason">
+              <mat-icon aria-hidden="true">error_outline</mat-icon>
+              <div>
+                <strong>Failure reason</strong>
+                <span>{{ detail.transaction.failureReason }}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="grid-2">
+        <section class="card">
+          <div class="card__header">
+            <div>
+              <h2 class="card__title">Investigation notes</h2>
+              <p class="card__subtitle">{{ detail.notes.length }} note{{ detail.notes.length === 1 ? '' : 's' }} by operations staff</p>
+            </div>
+          </div>
+          <div class="card__body">
+            <ul class="notes-list" *ngIf="detail.notes.length > 0; else noNotes">
+              <li *ngFor="let note of detail.notes">
+                <p class="notes-list__text">{{ note.note }}</p>
+                <span class="notes-list__meta">{{ note.authorName }} · {{ note.createdAtUtc | date: 'dd MMM yyyy, HH:mm' }} UTC</span>
+              </li>
+            </ul>
+            <ng-template #noNotes>
+              <p class="muted small">No investigation notes have been added yet.</p>
+            </ng-template>
+
+            <form class="note-form" *ngIf="(canOperate$ | async) && !isTerminal(detail.exception.status)" [formGroup]="noteForm" (ngSubmit)="submitNote()" novalidate>
+              <h3 class="section-title">Add investigation note</h3>
+              <textarea formControlName="note" rows="3" placeholder="Record what you checked or found…" aria-label="Investigation note"></textarea>
+              <div class="form-row">
+                <small class="error" *ngIf="noteForm.get('note')?.touched && noteForm.get('note')?.invalid">Enter a note with at least 2 characters.</small>
+                <button type="submit" class="btn btn--primary btn--sm" [disabled]="(saving$ | async) || noteForm.invalid">
+                  <mat-icon aria-hidden="true">note_add</mat-icon>
+                  Add note
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__header">
+            <div>
+              <h2 class="card__title">Workflow actions</h2>
+              <p class="card__subtitle">Valid next steps for status "{{ enumLabel(detail.exception.status) }}"</p>
+            </div>
+          </div>
+          <div class="card__body">
+            <ng-container *ngIf="(canOperate$ | async) && !isTerminal(detail.exception.status); else noActions">
+              <form [formGroup]="assignForm" (ngSubmit)="submitAssign()" class="action-block">
+                <h3 class="section-title">Assign analyst</h3>
+                <div class="inline-form">
+                  <label class="field grow">
+                    <span>Analyst</span>
+                    <select formControlName="analystId" aria-label="Assign to analyst">
+                      <option value="">Select an analyst…</option>
+                      <option *ngFor="let user of analysts" [value]="user.id">{{ user.fullName }} · {{ enumLabel(user.role) }}</option>
+                    </select>
+                  </label>
+                  <button type="submit" class="btn btn--sm action-btn" [disabled]="(saving$ | async) || assignForm.invalid">Assign</button>
+                </div>
+              </form>
+
+              <form [formGroup]="priorityForm" (ngSubmit)="submitPriority()" class="action-block">
+                <h3 class="section-title">Change priority</h3>
+                <div class="inline-form">
+                  <label class="field grow">
+                    <span>Severity</span>
+                    <select formControlName="severity" aria-label="Severity">
+                      <option *ngFor="let severity of severities" [value]="severity">{{ severity }}</option>
+                    </select>
+                  </label>
+                  <button type="submit" class="btn btn--sm action-btn" [disabled]="(saving$ | async)">Update priority</button>
+                </div>
+              </form>
+
+              <form [formGroup]="statusForm" (ngSubmit)="submitStatus()" class="action-block">
+                <h3 class="section-title">Update status</h3>
+                <div class="inline-form">
+                  <label class="field grow">
+                    <span>Next status</span>
+                    <select formControlName="status" aria-label="Next status">
+                      <option value="">Select next status…</option>
+                      <option *ngFor="let next of detail.allowedNextStatuses" [value]="next">{{ enumLabel(next) }}</option>
+                    </select>
+                  </label>
+                  <label class="field grow">
+                    <span>Status note (optional)</span>
+                    <input type="text" formControlName="note" placeholder="Added to the history" aria-label="Status note" />
+                  </label>
+                  <button type="submit" class="btn btn--sm action-btn" [disabled]="(saving$ | async) || statusForm.invalid">Update status</button>
+                </div>
+              </form>
+
+              <form [formGroup]="resolveForm" (ngSubmit)="submitResolve()" class="action-block resolve-block" novalidate>
+                <h3 class="section-title">Resolve exception</h3>
+                <label class="field">
+                  <span>Resolution reason</span>
+                  <select formControlName="resolutionReason" aria-label="Resolution reason">
+                    <option value="">Select a reason…</option>
+                    <option *ngFor="let reason of resolutionReasons" [value]="reason">{{ reason }}</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Resolution notes</span>
+                  <textarea formControlName="resolutionNotes" rows="3" placeholder="Explain how the exception was resolved (at least 5 characters)" aria-label="Resolution notes"></textarea>
+                  <small class="error" *ngIf="resolveForm.get('resolutionNotes')?.touched && resolveForm.get('resolutionNotes')?.invalid">Enter resolution notes of at least 5 characters.</small>
+                </label>
+                <div class="form-row">
+                  <span class="hint">Resolving closes the exception. A linked open payment is not changed by this action.</span>
+                  <button type="submit" class="btn btn--primary btn--sm" [disabled]="(saving$ | async) || resolveForm.invalid">
+                    <mat-icon aria-hidden="true">task_alt</mat-icon>
+                    Resolve
+                  </button>
+                </div>
+              </form>
+            </ng-container>
+            <ng-template #noActions>
+              <p class="muted small" *ngIf="isTerminal(detail.exception.status); else readOnly">
+                This exception is {{ enumLabel(detail.exception.status).toLowerCase() }} and can no longer be changed.
+              </p>
+              <ng-template #readOnly>
+                <p class="muted small">Workflow actions are available to Administrators and Operations Analysts.</p>
+              </ng-template>
+            </ng-template>
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Exception history</h2>
+            <p class="card__subtitle">Audit trail entries for this exception (newest first)</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <app-audit-timeline [items]="detail.history"></app-audit-timeline>
+        </div>
+      </section>
+    </div>
+  </ng-container>
+</div>

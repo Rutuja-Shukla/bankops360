@@ -1,0 +1,139 @@
+<div class="page">
+  <app-page-header
+    title="Payment retries"
+    subtitle="Retry eligible failed payments with a deterministic simulator. Every attempt is stored and written to the audit trail."
+  >
+    <button type="button" class="btn" (click)="refresh()">
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      Refresh
+    </button>
+  </app-page-header>
+
+  <div class="notice notice--warning">
+    <mat-icon aria-hidden="true">science</mat-icon>
+    <span>
+      <strong>Simulated processing.</strong> Only failed payments with fewer than {{ maxRetries }} attempts are eligible. Completed and reversed payments cannot
+      be retried. Retrying never creates a new payment record and uses an idempotency key to block duplicate operations.
+    </span>
+  </div>
+
+  <div class="stack retries-stack">
+    <section class="card">
+      <div class="card__header">
+        <div>
+          <h2 class="card__title">Eligible failed payments</h2>
+          <p class="card__subtitle">Failed payments with retries remaining</p>
+        </div>
+      </div>
+
+      <app-loading-indicator *ngIf="eligibleLoading; else eligibleTpl" message="Loading failed payments…"></app-loading-indicator>
+
+      <ng-template #eligibleTpl>
+        <div class="table-scroll" *ngIf="eligible.length > 0; else noEligible">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Type</th>
+                <th class="num">Amount</th>
+                <th>Failure reason</th>
+                <th class="num">Attempts used</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let tx of eligible">
+                <td>
+                  <a class="link mono" [routerLink]="['/transactions', tx.id]">{{ tx.referenceNumber }}</a>
+                  <div class="sub-text">{{ tx.transactionDateUtc | date: 'dd MMM yyyy, HH:mm' }}</div>
+                </td>
+                <td class="nowrap">{{ enumLabel(tx.paymentType) }}</td>
+                <td class="num">{{ tx.amount | money: tx.currency }}</td>
+                <td class="small muted">{{ tx.failureReason || '—' }}</td>
+                <td class="num">{{ tx.retryAttemptCount }} / {{ maxRetries }}</td>
+                <td class="nowrap">
+                  <button type="button" class="btn btn--primary btn--sm" [disabled]="retryingId === tx.id" (click)="confirmRetry(tx)">
+                    <mat-icon aria-hidden="true">replay</mat-icon>
+                    {{ retryingId === tx.id ? 'Processing…' : 'Retry' }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ng-template #noEligible>
+          <app-empty-state icon="check_circle" title="No eligible failed payments" message="Every failed payment has either been retried successfully or reached the retry limit."></app-empty-state>
+        </ng-template>
+      </ng-template>
+    </section>
+
+    <section class="card">
+      <div class="card__header">
+        <div>
+          <h2 class="card__title">Retry attempt history</h2>
+          <p class="card__subtitle">All simulated attempts recorded in the database</p>
+        </div>
+        <div class="history-filters">
+          <app-search-input [value]="search" placeholder="Search reference, analyst or outcome…" (searchChange)="onSearch($event)"></app-search-input>
+          <label class="field field--inline">
+            <span>Outcome</span>
+            <select [value]="status" (change)="onStatusChange($event)" aria-label="Filter by retry outcome">
+              <option value="">All outcomes</option>
+              <option value="Succeeded">Succeeded</option>
+              <option value="Failed">Failed</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="notice notice--error table-notice" *ngIf="attemptsError" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span>{{ attemptsError }}</span>
+      </div>
+
+      <app-loading-indicator *ngIf="attemptsLoading; else attemptsTpl" message="Loading retry attempts…"></app-loading-indicator>
+
+      <ng-template #attemptsTpl>
+        <div class="table-scroll" *ngIf="attempts.length > 0; else noAttempts">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="num">#</th>
+                <th>Transaction</th>
+                <th>Outcome</th>
+                <th>Message</th>
+                <th>Requested by</th>
+                <th>Requested at</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let attempt of attempts">
+                <td class="num">{{ attempt.attemptNumber }}</td>
+                <td><a class="link mono" [routerLink]="['/transactions', attempt.transactionId]">{{ attempt.transactionReference }}</a></td>
+                <td>
+                  <app-status-badge [status]="attempt.status" kind="retry"></app-status-badge>
+                  <div class="sub-text" *ngIf="attempt.isSimulated">Simulated</div>
+                </td>
+                <td class="small">{{ attempt.outcomeMessage }}</td>
+                <td class="nowrap small">{{ attempt.requestedBy }}</td>
+                <td class="nowrap small">{{ attempt.requestedAtUtc | date: 'dd MMM yyyy, HH:mm' }} UTC</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ng-template #noAttempts>
+          <app-empty-state icon="replay" title="No retry attempts" message="No simulated retry matches the current filters."></app-empty-state>
+        </ng-template>
+
+        <app-pagination
+          [page]="page"
+          [pageSize]="pageSize"
+          [totalCount]="totalAttempts"
+          (pageChange)="onPageChange($event)"
+          (pageSizeChange)="onPageSizeChange($event)"
+        ></app-pagination>
+      </ng-template>
+    </section>
+  </div>
+</div>

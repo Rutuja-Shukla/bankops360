@@ -1,0 +1,236 @@
+<div class="page">
+  <app-page-header
+    title="Executive dashboard"
+    subtitle="Live payment operations overview. All metrics are aggregated from database records through the BankOps 360 API."
+  >
+    <button type="button" class="btn" (click)="refresh()">
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      Refresh
+    </button>
+  </app-page-header>
+
+  <div class="notice notice--error" *ngIf="summaryError$ | async as error" role="alert">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span>{{ error }} <button type="button" class="link-btn" (click)="refresh()">Try again</button></span>
+  </div>
+
+  <ng-container *ngIf="summary$ | async as s; else loadingSummary">
+    <!-- Headline metrics -->
+    <section class="stat-grid" aria-label="Key metrics">
+      <app-stat-card label="Total transactions" [value]="s.totalTransactions" icon="swap_horiz" tone="teal" hint="All synthetic payment records"></app-stat-card>
+      <app-stat-card label="Total transaction value" [value]="(s.totalTransactionValue | money: 'USD')" icon="payments" hint="Sum of all payment amounts"></app-stat-card>
+      <app-stat-card
+        label="Payment success rate"
+        [value]="(s.paymentSuccessRate | number: '1.1-1') + '%'"
+        icon="verified"
+        tone="success"
+        [hint]="s.completedTransactions + ' completed payments'"
+      ></app-stat-card>
+      <app-stat-card label="Failed transactions" [value]="s.failedTransactions" icon="error_outline" tone="danger" hint="Eligible failures need investigation"></app-stat-card>
+      <app-stat-card label="Pending transactions" [value]="s.pendingTransactions" icon="schedule" hint="Waiting for the processor"></app-stat-card>
+      <app-stat-card label="Under investigation" [value]="s.underReviewTransactions" icon="manage_search" tone="warning" hint="Payments flagged for review"></app-stat-card>
+      <app-stat-card label="Open exceptions" [value]="s.openExceptions" icon="report_problem" tone="warning" hint="Assigned, investigating or awaiting approval"></app-stat-card>
+      <app-stat-card label="Resolved exceptions" [value]="s.resolvedExceptions" icon="task_alt" tone="success" hint="Closed by operations"></app-stat-card>
+      <app-stat-card
+        label="Reconciliation discrepancies"
+        [value]="s.reconciliationDiscrepancies"
+        icon="account_balance"
+        tone="danger"
+        [hint]="s.unresolvedReconciliationDiscrepancies + ' still unresolved'"
+      ></app-stat-card>
+      <app-stat-card label="Matched settlements" [value]="s.reconciliation.matched" icon="fact_check" tone="teal" [hint]="s.reconciliation.totalResults + ' reconciliation results'"></app-stat-card>
+    </section>
+
+    <!-- Charts -->
+    <section class="grid-2-1 chart-row">
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Transaction volume trend</h2>
+            <p class="card__subtitle">Number of payments per day, last 14 days</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <app-line-chart *ngIf="!(trendsLoading$ | async); else chartLoading" [points]="volumePoints" color="#0f766e" unit="payments" ariaLabel="Daily transaction volume"></app-line-chart>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Payment status distribution</h2>
+            <p class="card__subtitle">All transactions by current status</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <app-donut-chart *ngIf="!(trendsLoading$ | async); else chartLoading" [segments]="donutSegments" ariaLabel="Payment status distribution"></app-donut-chart>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-2 chart-row">
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Daily transaction value</h2>
+            <p class="card__subtitle">Payment value per day (all currencies shown at face value), last 14 days</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <app-line-chart *ngIf="!(trendsLoading$ | async); else chartLoading" [points]="valuePoints" color="#1e3a56" unit="value" ariaLabel="Daily transaction value"></app-line-chart>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Exception category breakdown</h2>
+            <p class="card__subtitle">Total exceptions per category (open / total)</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <ng-container *ngIf="breakdown$ | async as breakdown; else chartLoading">
+            <div class="bar-row" *ngFor="let item of breakdown.byCategory">
+              <span class="bar-label">{{ categoryLabel(item.category) }}</span>
+              <div class="bar-track" role="presentation">
+                <div class="bar-fill" [style.width.%]="barWidth(item.total)"></div>
+              </div>
+              <span class="bar-value">{{ item.open }} open / {{ item.total }}</span>
+            </div>
+          </ng-container>
+        </div>
+      </div>
+    </section>
+
+    <!-- Operational lists -->
+    <section class="grid-2 chart-row">
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Recent failed payments</h2>
+            <p class="card__subtitle">Latest failed payments that may need an exception</p>
+          </div>
+          <a class="link small" routerLink="/transactions" [queryParams]="{ status: 'Failed' }">View all failed</a>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" *ngIf="s.recentFailedPayments.length > 0; else noFailed">
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Type</th>
+                <th class="num">Amount</th>
+                <th>Reason</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let payment of s.recentFailedPayments">
+                <td><a class="link mono" [routerLink]="['/transactions', payment.id]">{{ payment.referenceNumber }}</a></td>
+                <td class="nowrap">{{ enumLabel(payment.paymentType) }}</td>
+                <td class="num">{{ payment.amount | money: payment.currency }}</td>
+                <td class="small muted">{{ payment.failureReason || '—' }}</td>
+                <td class="nowrap small">{{ payment.transactionDateUtc | date: 'dd MMM, HH:mm' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ng-template #noFailed>
+          <app-empty-state icon="check_circle" title="No failed payments" message="There are no failed payments at the moment."></app-empty-state>
+        </ng-template>
+      </div>
+
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">High-priority exceptions</h2>
+            <p class="card__subtitle">Open critical and high severity exceptions</p>
+          </div>
+          <a class="link small" routerLink="/exceptions">Open exceptions</a>
+        </div>
+        <div class="card__body">
+          <ul class="priority-list" *ngIf="s.highPriorityExceptions.length > 0; else noHigh">
+            <li *ngFor="let item of s.highPriorityExceptions">
+              <div class="priority-list__main">
+                <a class="link mono" [routerLink]="['/exceptions', item.id]">{{ item.exceptionCode }}</a>
+                <app-severity-badge [severity]="item.severity"></app-severity-badge>
+                <app-status-badge [status]="item.status" kind="exception"></app-status-badge>
+              </div>
+              <p class="priority-list__desc">{{ enumLabel(item.category) }} · {{ item.transactionReference }}</p>
+              <p class="priority-list__meta">
+                {{ item.assignedAnalystName ? 'Assigned to ' + item.assignedAnalystName : 'Unassigned' }} · {{ item.createdAtUtc | date: 'dd MMM yyyy, HH:mm' }}
+              </p>
+            </li>
+          </ul>
+        </div>
+        <ng-template #noHigh>
+          <app-empty-state icon="task_alt" title="No high-priority exceptions" message="All critical and high exceptions are closed."></app-empty-state>
+        </ng-template>
+      </div>
+    </section>
+
+    <section class="grid-2 chart-row">
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Reconciliation summary</h2>
+            <p class="card__subtitle">Settlement matching results stored in the database</p>
+          </div>
+          <a class="link small" routerLink="/reconciliation">Open reconciliation</a>
+        </div>
+        <div class="card__body">
+          <div class="recon-grid">
+            <div class="recon-item recon-item--success">
+              <span>Matched</span>
+              <strong>{{ s.reconciliation.matched }}</strong>
+            </div>
+            <div class="recon-item recon-item--danger">
+              <span>Amount mismatch</span>
+              <strong>{{ s.reconciliation.amountMismatch }}</strong>
+            </div>
+            <div class="recon-item recon-item--danger">
+              <span>Missing internal transaction</span>
+              <strong>{{ s.reconciliation.missingInternalTransaction }}</strong>
+            </div>
+            <div class="recon-item recon-item--warning">
+              <span>Missing settlement record</span>
+              <strong>{{ s.reconciliation.missingSettlementRecord }}</strong>
+            </div>
+            <div class="recon-item recon-item--warning">
+              <span>Pending review</span>
+              <strong>{{ s.reconciliation.pendingReview }}</strong>
+            </div>
+            <div class="recon-item">
+              <span>Discrepancies resolved</span>
+              <strong>{{ s.reconciliation.resolved }}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Latest operational activities</h2>
+            <p class="card__subtitle">Most recent entries from the audit trail</p>
+          </div>
+        </div>
+        <div class="card__body">
+          <app-loading-indicator *ngIf="activitiesLoading$ | async; else activitiesTpl" message="Loading activities…"></app-loading-indicator>
+          <ng-template #activitiesTpl>
+            <app-audit-timeline [items]="(activities$ | async) ?? []"></app-audit-timeline>
+          </ng-template>
+        </div>
+      </div>
+    </section>
+  </ng-container>
+
+  <ng-template #loadingSummary>
+    <div class="card">
+      <app-loading-indicator message="Loading dashboard metrics…"></app-loading-indicator>
+    </div>
+  </ng-template>
+</div>
+
+<ng-template #chartLoading>
+  <app-loading-indicator message="Loading chart…"></app-loading-indicator>
+</ng-template>

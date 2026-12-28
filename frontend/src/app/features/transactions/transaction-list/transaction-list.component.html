@@ -1,0 +1,138 @@
+<div class="page">
+  <app-page-header
+    title="Payment transactions"
+    subtitle="Search and filter synthetic payment transactions. Filters, sorting and pagination run on the server."
+  >
+    <button type="button" class="btn" (click)="reload()">
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+      Refresh
+    </button>
+  </app-page-header>
+
+  <div class="card">
+    <ng-container *ngIf="query$ | async as query">
+      <div class="toolbar">
+        <app-search-input
+          [value]="query.search ?? ''"
+          placeholder="Search transaction ID, reference or customer…"
+          (searchChange)="onSearch($event)"
+        ></app-search-input>
+
+        <label class="field field--compact">
+          <span>Status</span>
+          <select [value]="query.status ?? ''" (change)="onFilterChange('status', $event)" aria-label="Filter by status">
+            <option value="">All statuses</option>
+            <option *ngFor="let status of statuses" [value]="status">{{ enumLabel(status) }}</option>
+          </select>
+        </label>
+
+        <label class="field field--compact">
+          <span>Payment type</span>
+          <select [value]="query.paymentType ?? ''" (change)="onFilterChange('paymentType', $event)" aria-label="Filter by payment type">
+            <option value="">All types</option>
+            <option *ngFor="let type of paymentTypes" [value]="type">{{ enumLabel(type) }}</option>
+          </select>
+        </label>
+
+        <label class="field field--compact">
+          <span>Currency</span>
+          <select [value]="query.currency ?? ''" (change)="onFilterChange('currency', $event)" aria-label="Filter by currency">
+            <option value="">All currencies</option>
+            <option *ngFor="let currency of currencies" [value]="currency">{{ currency }}</option>
+          </select>
+        </label>
+
+        <label class="field field--compact">
+          <span>From</span>
+          <input type="date" [value]="dateInputValue(query.dateFrom)" (change)="onFilterChange('dateFrom', $event)" aria-label="Transaction date from" />
+        </label>
+
+        <label class="field field--compact">
+          <span>To</span>
+          <input type="date" [value]="dateInputValue(query.dateTo)" (change)="onFilterChange('dateTo', $event)" aria-label="Transaction date to" />
+        </label>
+
+        <label class="field field--compact">
+          <span>Sort by</span>
+          <select [value]="(query.sortBy ?? 'transactionDate') + '|' + (query.sortOrder ?? 'desc')" (change)="onSortChange($event)" aria-label="Sort transactions">
+            <option *ngFor="let option of sortOptions" [value]="option.value + '|desc'">{{ option.label }} (newest / largest first)</option>
+            <option *ngFor="let option of sortOptions" [value]="option.value + '|asc'">{{ option.label }} (oldest / smallest first)</option>
+          </select>
+        </label>
+
+        <button type="button" class="btn btn--ghost clear-btn" (click)="clearFilters()">
+          <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
+          Clear filters
+        </button>
+      </div>
+    </ng-container>
+
+    <div class="notice notice--error table-notice" *ngIf="error$ | async as error" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>{{ error }} <button type="button" class="retry-link" (click)="reload()">Retry</button></span>
+    </div>
+
+    <app-loading-indicator *ngIf="loading$ | async; else tableTpl" message="Loading transactions…"></app-loading-indicator>
+
+    <ng-template #tableTpl>
+      <ng-container *ngIf="items$ | async as items">
+        <div class="table-scroll" *ngIf="items.length > 0; else emptyTpl">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Payment type</th>
+                <th class="num">Amount</th>
+                <th>Status</th>
+                <th>Channel</th>
+                <th>Transaction date</th>
+                <th class="num">Exceptions</th>
+                <th class="num">Retries</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let transaction of items">
+                <td>
+                  <a class="link mono" [routerLink]="['/transactions', transaction.id]">{{ transaction.referenceNumber }}</a>
+                  <div class="sub-id mono">{{ transaction.transactionId }}</div>
+                </td>
+                <td class="nowrap">{{ enumLabel(transaction.paymentType) }}</td>
+                <td class="num">{{ transaction.amount | money: transaction.currency }}</td>
+                <td><app-status-badge [status]="transaction.status" kind="payment"></app-status-badge></td>
+                <td class="nowrap small">{{ enumLabel(transaction.paymentChannel) }}</td>
+                <td class="nowrap small">{{ transaction.transactionDateUtc | date: 'dd MMM yyyy, HH:mm' }}</td>
+                <td class="num">
+                  <span class="count-pill" [class.count-pill--alert]="transaction.openExceptionCount > 0">{{ transaction.openExceptionCount }}</span>
+                </td>
+                <td class="num">{{ transaction.retryAttemptCount }}</td>
+                <td class="nowrap">
+                  <button type="button" class="btn btn--ghost btn--sm" (click)="view(transaction)" [attr.aria-label]="'View transaction ' + transaction.referenceNumber">
+                    View
+                    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ng-template #emptyTpl>
+          <app-empty-state icon="search_off" title="No transactions found" message="No payments match the current filters. Clear the filters or change the search term.">
+            <button type="button" class="btn btn--sm" (click)="clearFilters()">Clear filters</button>
+          </app-empty-state>
+        </ng-template>
+
+        <ng-container *ngIf="query$ | async as query">
+          <app-pagination
+            [page]="query.page"
+            [pageSize]="query.pageSize"
+            [totalCount]="(total$ | async) ?? 0"
+            (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)"
+          ></app-pagination>
+        </ng-container>
+      </ng-container>
+    </ng-template>
+  </div>
+</div>

@@ -1,0 +1,81 @@
+<div class="shell" [class.shell--collapsed]="collapsed$ | async">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.sidebar--mobile-open]="mobileOpen">
+    <div class="sidebar__brand">
+      <span class="brand-mark" aria-hidden="true">B<span>360</span></span>
+      <div class="brand-text" *ngIf="!(collapsed$ | async)">
+        <strong>BankOps 360</strong>
+        <small>Operations console</small>
+      </div>
+    </div>
+
+    <nav class="sidebar__nav" aria-label="Main navigation">
+      <a
+        *ngFor="let item of navItems$ | async"
+        class="nav-item"
+        [routerLink]="item.path"
+        routerLinkActive="nav-item--active"
+        [matTooltip]="(collapsed$ | async) ? item.label : ''"
+        matTooltipPosition="right"
+      >
+        <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+        <span class="nav-item__label" *ngIf="!(collapsed$ | async)">{{ item.label }}</span>
+      </a>
+    </nav>
+
+    <div class="sidebar__footer">
+      <div class="demo-note" *ngIf="!(collapsed$ | async)">
+        <mat-icon aria-hidden="true">science</mat-icon>
+        <span>Portfolio demo. All data is synthetic and payment processing is simulated.</span>
+      </div>
+      <button type="button" class="collapse-btn" (click)="toggleSidebar()" [attr.aria-label]="(collapsed$ | async) ? 'Expand sidebar' : 'Collapse sidebar'">
+        <mat-icon aria-hidden="true">{{ (collapsed$ | async) ? 'chevron_right' : 'chevron_left' }}</mat-icon>
+        <span *ngIf="!(collapsed$ | async)">Collapse</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="sidebar-backdrop" *ngIf="mobileOpen" (click)="toggleMobile()"></div>
+
+  <!-- Main column -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar__left">
+        <button type="button" class="mobile-menu" (click)="toggleMobile()" aria-label="Open navigation">
+          <mat-icon>menu</mat-icon>
+        </button>
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <span>BankOps 360</span>
+          <mat-icon aria-hidden="true">chevron_right</mat-icon>
+          <strong>{{ pageTitle$ | async }}</strong>
+        </nav>
+      </div>
+
+      <div class="topbar__right">
+        <span class="env-chip" *ngIf="isAuditorOnly$ | async">Read-only access</span>
+        <button type="button" class="user-chip" [matMenuTriggerFor]="userMenu" aria-label="User menu">
+          <span class="avatar" aria-hidden="true">{{ ((user$ | async)?.fullName ?? 'U').slice(0, 1) }}</span>
+          <span class="user-meta" *ngIf="user$ | async as user">
+            <strong>{{ user.fullName }}</strong>
+            <small>{{ roleLabel(user.roles) }}</small>
+          </span>
+          <mat-icon aria-hidden="true">expand_more</mat-icon>
+        </button>
+        <mat-menu #userMenu="matMenu" xPosition="before">
+          <div class="menu-account" *ngIf="user$ | async as user">
+            <strong>{{ user.fullName }}</strong>
+            <span>{{ user.email }}</span>
+          </div>
+          <button mat-menu-item type="button" (click)="logout()">
+            <mat-icon>logout</mat-icon>
+            <span>Sign out</span>
+          </button>
+        </mat-menu>
+      </div>
+    </header>
+
+    <main class="content">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>

@@ -1,0 +1,188 @@
+<div class="page">
+  <a class="back-link" routerLink="/transactions">
+    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+    Back to transactions
+  </a>
+
+  <app-loading-indicator *ngIf="loading$ | async" message="Loading transaction…"></app-loading-indicator>
+
+  <div class="notice notice--error" *ngIf="error$ | async as error" role="alert">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span>{{ error }} <button type="button" class="link-btn" (click)="reload()">Try again</button></span>
+  </div>
+
+  <ng-container *ngIf="detail$ | async as detail">
+    <app-page-header
+      [title]="'Transaction ' + detail.transaction.referenceNumber"
+      [subtitle]="detail.transaction.transactionId + ' · ' + enumLabel(detail.transaction.paymentType) + ' · ' + detail.transaction.customerReference"
+    >
+      <app-status-badge [status]="detail.transaction.status" kind="payment"></app-status-badge>
+      <button
+        *ngIf="canOperate$ | async"
+        type="button"
+        class="btn btn--primary"
+        [disabled]="!detail.isRetryEligible || (retrying$ | async)"
+        [matTooltip]="detail.isRetryEligible ? 'Run a simulated payment retry' : 'Only failed payments with retries remaining can be retried'"
+        (click)="confirmRetry(detail.transaction.referenceNumber, detail.retriesRemaining)"
+      >
+        <mat-icon aria-hidden="true">replay</mat-icon>
+        {{ (retrying$ | async) ? 'Retrying…' : 'Simulated retry (' + detail.retriesRemaining + ' left)' }}
+      </button>
+    </app-page-header>
+
+    <div class="notice notice--warning">
+      <mat-icon aria-hidden="true">science</mat-icon>
+      <span>
+        <strong>Simulated processing.</strong> Retries are handled by a deterministic payment simulator. No real financial transaction is
+        initiated, and completed or reversed payments cannot be retried.
+      </span>
+    </div>
+
+    <div class="stack detail-stack">
+      <section class="card">
+        <div class="card__header">
+          <h2 class="card__title">Payment details</h2>
+          <span class="small muted">Last updated {{ detail.transaction.updatedAtUtc | date: 'dd MMM yyyy, HH:mm:ss' }} UTC</span>
+        </div>
+        <div class="card__body">
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Amount</label>
+              <div class="value amount">{{ detail.transaction.amount | money: detail.transaction.currency }}</div>
+            </div>
+            <div class="detail-item">
+              <label>Status</label>
+              <div class="value"><app-status-badge [status]="detail.transaction.status" kind="payment"></app-status-badge></div>
+            </div>
+            <div class="detail-item">
+              <label>Transaction ID</label>
+              <div class="value mono">{{ detail.transaction.transactionId }}</div>
+            </div>
+            <div class="detail-item">
+              <label>Reference number</label>
+              <div class="value mono">{{ detail.transaction.referenceNumber }}</div>
+            </div>
+            <div class="detail-item">
+              <label>Customer reference</label>
+              <div class="value mono">{{ detail.transaction.customerReference }}</div>
+            </div>
+            <div class="detail-item">
+              <label>Payment type</label>
+              <div class="value">{{ enumLabel(detail.transaction.paymentType) }}</div>
+            </div>
+            <div class="detail-item">
+              <label>Payment channel</label>
+              <div class="value">{{ enumLabel(detail.transaction.paymentChannel) }}</div>
+            </div>
+            <div class="detail-item">
+              <label>Transaction date</label>
+              <div class="value">{{ detail.transaction.transactionDateUtc | date: 'dd MMM yyyy, HH:mm' }} UTC</div>
+            </div>
+            <div class="detail-item">
+              <label>Source account reference</label>
+              <div class="value mono">{{ detail.transaction.sourceAccountReference }}</div>
+            </div>
+            <div class="detail-item">
+              <label>Destination account reference</label>
+              <div class="value mono">{{ detail.transaction.destinationAccountReference }}</div>
+            </div>
+            <div class="detail-item">
+              <label>Processing reference</label>
+              <div class="value mono">{{ detail.transaction.processingReference || '—' }}</div>
+            </div>
+            <div class="detail-item">
+              <label>Created</label>
+              <div class="value">{{ detail.transaction.createdAtUtc | date: 'dd MMM yyyy, HH:mm' }} UTC</div>
+            </div>
+          </div>
+
+          <div class="failure-box" *ngIf="detail.transaction.failureReason">
+            <mat-icon aria-hidden="true">error_outline</mat-icon>
+            <div>
+              <strong>Failure reason</strong>
+              <span>{{ detail.transaction.failureReason }}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid-2">
+        <section class="card">
+          <div class="card__header">
+            <div>
+              <h2 class="card__title">Lifecycle timeline</h2>
+              <p class="card__subtitle">Status history recorded by the payment workflow</p>
+            </div>
+          </div>
+          <div class="card__body">
+            <app-transaction-timeline [events]="detail.history"></app-transaction-timeline>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__header">
+            <div>
+              <h2 class="card__title">Linked exceptions</h2>
+              <p class="card__subtitle">Operational exceptions raised for this payment</p>
+            </div>
+          </div>
+          <div class="card__body">
+            <ng-container *ngIf="detail.exceptions.length > 0; else noExceptions">
+              <ul class="linked-list">
+                <li *ngFor="let exception of detail.exceptions">
+                  <div class="linked-list__top">
+                    <a class="link mono" [routerLink]="['/exceptions', exception.id]">{{ exception.exceptionCode }}</a>
+                    <app-severity-badge [severity]="exception.severity"></app-severity-badge>
+                    <app-status-badge [status]="exception.status" kind="exception"></app-status-badge>
+                  </div>
+                  <p class="linked-list__meta">
+                    {{ enumLabel(exception.category) }} · {{ exception.assignedAnalystName ? 'Assigned to ' + exception.assignedAnalystName : 'Unassigned' }}
+                  </p>
+                </li>
+              </ul>
+            </ng-container>
+            <ng-template #noExceptions>
+              <app-empty-state icon="verified" title="No exceptions" message="No payment exception is linked to this transaction."></app-empty-state>
+            </ng-template>
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title">Retry history</h2>
+            <p class="card__subtitle">{{ detail.retryAttempts.length }} of 3 possible retries used · every retry is simulated</p>
+          </div>
+        </div>
+        <div class="card__body" *ngIf="detail.retryAttempts.length > 0; else noRetries">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="num">#</th>
+                  <th>Outcome</th>
+                  <th>Message</th>
+                  <th>Requested by</th>
+                  <th>Attempted at</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let attempt of detail.retryAttempts">
+                  <td class="num">{{ attempt.attemptNumber }}</td>
+                  <td><app-status-badge [status]="attempt.status" kind="retry"></app-status-badge></td>
+                  <td class="small">{{ attempt.outcomeMessage }}</td>
+                  <td class="nowrap small">{{ attempt.requestedBy }}</td>
+                  <td class="nowrap small">{{ attempt.requestedAtUtc | date: 'dd MMM yyyy, HH:mm' }} UTC</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <ng-template #noRetries>
+          <app-empty-state icon="replay" title="No retry attempts" message="No simulated retry has been requested for this payment yet."></app-empty-state>
+        </ng-template>
+      </section>
+    </div>
+  </ng-container>
+</div>
